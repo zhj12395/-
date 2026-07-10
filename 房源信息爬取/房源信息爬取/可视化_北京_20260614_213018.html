@@ -1,0 +1,2653 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>房源数据可视化分析平台</title>
+    <script type="text/javascript" src="https://webapi.amap.com/maps?v=2.0&key=41aeeba9a284f810878d651db436973a"></script>
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #0f1419; color: #e7e9ea; min-height: 100vh; }
+        
+        .header { background: linear-gradient(135deg, #1a1f25 0%, #2d333b 100%); padding: 16px 24px; border-bottom: 1px solid #2f333b; display: flex; justify-content: space-between; align-items: center; }
+        .header h1 { font-size: 20px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        .header h1 i { color: #1d9bf0; }
+        .header-stats { display: flex; gap: 24px; }
+        .header-stat { text-align: center; }
+        .header-stat-value { font-size: 18px; font-weight: 700; color: #1d9bf0; }
+        .header-stat-label { font-size: 12px; color: #71767b; }
+        
+        .main-container { display: grid; grid-template-columns: 320px 1fr; height: calc(100vh - 70px); }
+        .sidebar { background: #1a1f25; border-right: 1px solid #2f333b; overflow-y: auto; padding: 16px; }
+        
+        .filter-section { margin-bottom: 20px; }
+        .filter-title { font-size: 13px; font-weight: 600; color: #71767b; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        .search-box { position: relative; margin-bottom: 16px; }
+        .search-box input { width: 100%; padding: 10px 32px 10px 12px; background: #202327; border: 1px solid #2f333b; border-radius: 24px; color: #e7e9ea; font-size: 14px; outline: none; transition: border-color 0.3s; }
+        .search-box input:focus { border-color: #1d9bf0; }
+        .search-box i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: #71767b; }
+        
+        .slider-container { margin-bottom: 16px; }
+        .slider-label { display: flex; justify-content: space-between; font-size: 13px; color: #71767b; margin-bottom: 8px; }
+        input[type="range"] { width: 100%; height: 4px; background: #2f333b; border-radius: 2px; outline: none; -webkit-appearance: none; }
+        input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; background: #1d9bf0; border-radius: 50%; cursor: pointer; }
+        
+        .checkbox-group { display: flex; flex-wrap: wrap; gap: 8px; }
+        .checkbox-item { display: flex; align-items: center; gap: 6px; padding: 6px 12px; background: #202327; border: 1px solid #2f333b; border-radius: 16px; cursor: pointer; font-size: 13px; transition: all 0.3s; }
+        .checkbox-item:hover { border-color: #1d9bf0; }
+        .checkbox-item.active { background: rgba(29, 155, 240, 0.2); border-color: #1d9bf0; }
+        .checkbox-item input { display: none; }
+        
+        .house-list { margin-top: 20px; max-height: 250px; overflow-y: auto; }
+        .house-item { background: #202327; border: 1px solid #2f333b; border-radius: 12px; padding: 12px; margin-bottom: 10px; cursor: pointer; transition: all 0.3s; }
+        .house-item:hover { border-color: #1d9bf0; }
+        .house-title { font-size: 14px; font-weight: 600; margin-bottom: 8px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        .house-meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: #71767b; }
+        .house-price { color: #f5212e; font-weight: 600; }
+        
+        .main-content { display: flex; flex-direction: column; overflow-y: auto; }
+        .map-container { flex: 1; position: relative; min-height: 400px; }
+        #map { width: 100%; height: 100%; }
+        
+        .legend { position: absolute; top: 16px; right: 16px; background: rgba(0, 0, 0, 0.8); padding: 12px; border-radius: 8px; font-size: 12px; z-index: 1000; }
+        .legend-item { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+        .legend-item:last-child { margin-bottom: 0; }
+        .legend-color { width: 16px; height: 16px; border-radius: 50%; }
+        
+        .charts-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 16px; background: #1a1f25; }
+        .chart-box { background: #202327; border: 1px solid #2f333b; border-radius: 12px; padding: 16px; }
+        .chart-title { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #71767b; }
+        .chart { height: 200px; }
+        
+        /* 房价预测模块 */
+        .prediction-section { background: #1a1f25; padding: 16px; border-top: 1px solid #2f333b; }
+        .prediction-box { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
+        .prediction-card { background: #202327; border: 1px solid #2f333b; border-radius: 12px; padding: 16px; }
+        .prediction-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #71767b; }
+        .prediction-input { margin-bottom: 12px; }
+        .prediction-input label { display: block; font-size: 12px; color: #71767b; margin-bottom: 4px; }
+        .prediction-input input { width: 100%; padding: 8px; background: #1a1f25; border: 1px solid #2f333b; border-radius: 8px; color: #e7e9ea; font-size: 14px; outline: none; }
+        .prediction-input input:focus { border-color: #1d9bf0; }
+        .prediction-result { font-size: 24px; font-weight: 700; color: #10b981; }
+        .prediction-unit { font-size: 14px; color: #71767b; }
+        .prediction-btn { width: 100%; padding: 10px; background: linear-gradient(135deg, #1d9bf0 0%, #0d47a1 100%); color: white; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; margin-top: 8px; }
+        .prediction-btn:hover { opacity: 0.9; }
+        
+        /* 分析报告模块 */
+        .report-section { background: #1a1f25; padding: 16px; border-top: 1px solid #2f333b; }
+        .report-box { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+        .report-card { background: #202327; border: 1px solid #2f333b; border-radius: 12px; padding: 16px; }
+        .report-card h3 { font-size: 14px; font-weight: 600; margin-bottom: 12px; color: #1d9bf0; display: flex; align-items: center; gap: 8px; }
+        .report-card ul { list-style: none; padding: 0; }
+        .report-card li { padding: 8px 0; border-bottom: 1px solid #2f333b; font-size: 13px; display: flex; align-items: flex-start; gap: 8px; }
+        .report-card li:last-child { border-bottom: none; }
+        .report-card li i { font-size: 14px; flex-shrink: 0; }
+        .report-card .positive { color: #10b981; }
+        .report-card .neutral { color: #f59e0b; }
+        .report-card .negative { color: #ef4444; }
+        
+        .modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); justify-content: center; align-items: center; z-index: 2000; }
+        .modal.active { display: flex; }
+        .modal-content { background: #1a1f25; border: 1px solid #2f333b; border-radius: 16px; width: 90%; max-width: 500px; max-height: 80vh; overflow-y: auto; }
+        .modal-header { padding: 20px; border-bottom: 1px solid #2f333b; display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h2 { font-size: 18px; }
+        .modal-close { cursor: pointer; font-size: 20px; color: #71767b; }
+        .modal-body { padding: 20px; }
+        .modal-info { margin-bottom: 16px; }
+        .modal-info label { display: block; font-size: 12px; color: #71767b; margin-bottom: 4px; }
+        .modal-info span { font-size: 14px; color: #e7e9ea; }
+        .modal-price { font-size: 24px; font-weight: 700; color: #f5212e; }
+        .modal-map { height: 200px; border-radius: 8px; margin-top: 16px; background: #202327; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1><i class="fas fa-home"></i> 房源数据可视化分析平台</h1>
+        <div class="header-stats">
+            <div class="header-stat"><div class="header-stat-value" id="statTotal">-</div><div class="header-stat-label">房源总数</div></div>
+            <div class="header-stat"><div class="header-stat-value" id="statAvgPrice">-</div><div class="header-stat-label">平均价格(万)</div></div>
+            <div class="header-stat"><div class="header-stat-value" id="statAvgArea">-</div><div class="header-stat-label">平均面积(㎡)</div></div>
+            <div class="header-stat"><div class="header-stat-value" id="statAvgUnit">-</div><div class="header-stat-label">平均单价(元/㎡)</div></div>
+        </div>
+    </div>
+    
+    <div class="main-container">
+        <div class="sidebar">
+            <div class="search-box"><input type="text" id="searchInput" placeholder="搜索房源标题、小区..."><i class="fas fa-search"></i></div>
+            
+            <div class="filter-section">
+                <div class="filter-title">价格范围 (万元)</div>
+                <div class="slider-container">
+                    <input type="range" id="priceRange" min="0" max="2000" value="2000">
+                    <div class="slider-label"><span>0</span><span id="priceValue">2000</span></div>
+                </div>
+            </div>
+            
+            <div class="filter-section">
+                <div class="filter-title">面积范围 (平方米)</div>
+                <div class="slider-container">
+                    <input type="range" id="areaRange" min="0" max="500" value="500">
+                    <div class="slider-label"><span>0</span><span id="areaValue">500</span></div>
+                </div>
+            </div>
+            
+            <div class="filter-section">
+                <div class="filter-title">区域分布</div>
+                <div class="checkbox-group" id="districtFilter"></div>
+            </div>
+            
+            <div class="filter-section">
+                <div class="filter-title">户型选择</div>
+                <div class="checkbox-group" id="layoutFilter"></div>
+            </div>
+            
+            <div class="filter-section">
+                <div class="filter-title">房源列表</div>
+            </div>
+            <div class="house-list" id="houseList"></div>
+        </div>
+        
+        <div class="main-content">
+            <div class="map-container">
+                <div id="map"></div>
+                <div class="legend">
+                    <div class="legend-item"><div class="legend-color" style="background:#22c55e"></div><span>5公里内</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background:#f97316"></div><span>5-10公里</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background:#3b82f6"></div><span>10公里外</span></div>
+                    <div class="legend-item"><div class="legend-color" style="background:#ef4444"></div><span>工作地点</span></div>
+                </div>
+            </div>
+            
+            <div class="charts-container">
+                <div class="chart-box"><div class="chart-title">区域分布</div><div class="chart" id="districtChart"></div></div>
+                <div class="chart-box"><div class="chart-title">价格分布</div><div class="chart" id="priceChart"></div></div>
+                <div class="chart-box"><div class="chart-title">面积-价格关系</div><div class="chart" id="areaPriceChart"></div></div>
+            </div>
+            
+            <!-- 房价预测模块 -->
+            <div class="prediction-section">
+                <h2 style="font-size: 16px; font-weight: 600; margin-bottom: 16px; color: #e7e9ea;"><i class="fas fa-chart-line"></i> 房价预测</h2>
+                <div class="prediction-box">
+                    <div class="prediction-card">
+                        <h3>输入房屋面积</h3>
+                        <div class="prediction-input">
+                            <label>面积 (平方米)</label>
+                            <input type="number" id="predictionArea" placeholder="请输入面积" value="100">
+                        </div>
+                        <button class="prediction-btn" onclick="predictPrice()">开始预测</button>
+                    </div>
+                    <div class="prediction-card">
+                        <h3>预测结果</h3>
+                        <div style="margin-top: 8px;">
+                            <span class="prediction-result" id="predictionResult">-</span>
+                            <span class="prediction-unit">万元</span>
+                        </div>
+                        <div style="margin-top: 8px; font-size: 12px; color: #71767b;">
+                            置信区间: <span id="predictionConfidence">-</span>
+                        </div>
+                    </div>
+                    <div class="prediction-card">
+                        <h3>模型信息</h3>
+                        <div style="font-size: 12px; color: #71767b;">
+                            <p>回归公式: 价格 = a × 面积 + b</p>
+                            <p>拟合系数: <span id="rSquare">-</span></p>
+                            <p>样本数量: <span id="sampleCount">-</span></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 分析报告模块 -->
+            <div class="report-section">
+                <h2 style="font-size: 16px; font-weight: 600; margin-bottom: 16px; color: #e7e9ea;"><i class="fas fa-file-alt"></i> 综合分析报告</h2>
+                <div class="report-box">
+                    <div class="report-card">
+                        <h3><i class="fas fa-trending-up"></i> 市场分析</h3>
+                        <ul id="marketAnalysis"></ul>
+                    </div>
+                    <div class="report-card">
+                        <h3><i class="fas fa-lightbulb"></i> 购房建议</h3>
+                        <ul id="buyingAdvice"></ul>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <div class="modal" id="houseModal">
+        <div class="modal-content">
+            <div class="modal-header"><h2 id="modalTitle">房源详情</h2><div class="modal-close" id="modalClose"><i class="fas fa-times"></i></div></div>
+            <div class="modal-body">
+                <div class="modal-info"><label>价格</label><span class="modal-price" id="modalPrice">-</span></div>
+                <div class="modal-info"><label>面积</label><span id="modalArea">-</span></div>
+                <div class="modal-info"><label>户型</label><span id="modalLayout">-</span></div>
+                <div class="modal-info"><label>区域</label><span id="modalDistrict">-</span></div>
+                <div class="modal-info"><label>小区</label><span id="modalCommunity">-</span></div>
+                <div class="modal-info"><label>朝向</label><span id="modalOrientation">-</span></div>
+                <div class="modal-info"><label>楼层</label><span id="modalFloor">-</span></div>
+                <div class="modal-info"><label>距离工作地点</label><span id="modalDistance">-</span></div>
+                <div class="modal-map" id="modalMap"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const WORK_LOCATION = { lat: 39.961554, lng: 116.358104 };
+        let map = null;
+        let markers = [];
+        let allData = [];
+        let filteredData = [];
+        let modalMap = null;
+        let predictionModel = null;
+        
+        const EMBEDDED_DATA = [
+{
+            title: "410萬！海淀北！近地铁万达商场，洋房精装现房，",
+            price: 490.0,
+            area: 79.0,
+            layout: "2室2厅1卫",
+            district: "昌平",
+            street: "龙泽",
+            community: "越秀·星樾",
+            lat: 40.071984,
+            lng: 116.325874,
+            orientation: "南",
+            floor: "未知",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井好房 南北三居 前后不临街 温馨舒适  随时能看~",
+            price: 595.0,
+            area: 89.05,
+            layout: "3室2厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "南北",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "急售 急售 急售 双井 百环家园  满五年   随时看房",
+            price: 419.0,
+            area: 95.78,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "西",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "新上首城主朝南落地窗，带燃气，可以设计为二居",
+            price: 450.0,
+            area: 69.68,
+            layout: "1室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "东南",
+            floor: "高层(共22层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "三环旁~首城国际~2013年次新盘~安静不临街~看房随时~",
+            price: 678.0,
+            area: 89.89,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "南",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井百环家园3室1厅",
+            price: 639.0,
+            area: 139.75,
+            layout: "3室1厅2卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "东南",
+            floor: "低层(共27层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "CBD繁华地段,双井次新流量盘,诚意出售,南向正规一居室.",
+            price: 398.0,
+            area: 65.0,
+            layout: "1室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "南",
+            floor: "中层(共18层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "新上  卡布其诺 两居室 中间层 洋房 全明格局！",
+            price: 455.0,
+            area: 78.84,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "酒仙桥",
+            community: "卡布其诺",
+            lat: 39.972575,
+            lng: 116.507656,
+            orientation: "南北",
+            floor: "中层(共9层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井百环家园南向三居室，户型好，诚意出售！",
+            price: 570.0,
+            area: 125.51,
+            layout: "3室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "东南",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井地铁口时代国际乐成国际急售两居室 自住",
+            price: 650.0,
+            area: 93.11,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "时代国际嘉园",
+            lat: 39.894708,
+            lng: 116.465181,
+            orientation: "南北",
+            floor: "低层(共12层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井百环家园2室1厅",
+            price: 465.0,
+            area: 111.72,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "东北",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "371成交！抢地铁直达金融街人大副同看海宸元境金隅海玥瑞文里",
+            price: 428.0,
+            area: 95.0,
+            layout: "3室2厅2卫",
+            district: "石景山",
+            street: "五里坨",
+            community: "中交·伴山观岚",
+            lat: 39.967225,
+            lng: 116.14319,
+            orientation: "南北",
+            floor: "未知",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "东三环双井~首城国际~带明卫全明格局~精装修拎包住~",
+            price: 595.0,
+            area: 88.27,
+            layout: "2室2厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "东南",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "万科物业推荐好房  上元雅苑全南两居出售",
+            price: 549.0,
+            area: 84.54,
+            layout: "2室2厅1卫",
+            district: "朝阳",
+            street: "奥林匹克公园",
+            community: "上元君庭",
+            lat: 40.002207,
+            lng: 116.391758,
+            orientation: "南",
+            floor: "高层(共20层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井首城国际B区2室1厅 全南两居室 中高层 精装修",
+            price: 650.0,
+            area: 89.9,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "南",
+            floor: "中层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井九龙花园2室1厅 高层无遮挡 合生汇双井地铁旁",
+            price: 350.0,
+            area: 82.45,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "九龙花园",
+            lat: 39.894317,
+            lng: 116.469704,
+            orientation: "东南",
+            floor: "高层(共20层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井九龙花园2室1厅",
+            price: 465.0,
+            area: 123.12,
+            layout: "2室1厅2卫",
+            district: "朝阳",
+            street: "双井",
+            community: "九龙花园",
+            lat: 39.894317,
+            lng: 116.469704,
+            orientation: "南北",
+            floor: "低层(共22层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "（必卖好房！！）百环家园 精装修 采光好 视野开阔 近地铁",
+            price: 425.0,
+            area: 103.59,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "西",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "清盘390萬！海淀北，朱辛庄，低密电梯洋房，双地铁，高端会所",
+            price: 515.0,
+            area: 92.0,
+            layout: "3室2厅2卫",
+            district: "昌平",
+            street: "沙河",
+            community: "星耀未来",
+            lat: 40.141587,
+            lng: 116.270449,
+            orientation: "南北",
+            floor: "未知",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "中骏金辉未来云城3室2厅 精装",
+            price: 406.0,
+            area: 96.73,
+            layout: "3室2厅2卫",
+            district: "大兴",
+            street: "兴华大街",
+            community: "中骏金辉未来云城(四期)",
+            lat: 39.719285,
+            lng: 116.325432,
+            orientation: "南北",
+            floor: "中层(共9层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "北六环内3万的精妆洋房 现房  即用",
+            price: 240.0,
+            area: 78.0,
+            layout: "3室2厅1卫",
+            district: "昌平",
+            street: "阳坊",
+            community: "北京城建·国誉燕园",
+            lat: 40.159702,
+            lng: 116.179775,
+            orientation: "南",
+            floor: "未知",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "万科物业直营 金域东郡洋房 三居 采光好 楼层好",
+            price: 580.0,
+            area: 90.99,
+            layout: "3室1厅1卫",
+            district: "大兴",
+            street: "亦庄",
+            community: "金域东郡",
+            lat: 39.753772,
+            lng: 116.487824,
+            orientation: "南北",
+            floor: "中层(共11层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "天宫院金科天籁城3室1厅",
+            price: 265.0,
+            area: 89.84,
+            layout: "3室1厅1卫",
+            district: "大兴",
+            street: "生物医药基地",
+            community: "金科嘉苑(公寓住宅)",
+            lat: 39.682946,
+            lng: 116.323357,
+            orientation: "南北",
+            floor: "中层(共29层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "芍药居北里南向大两居全天采光无遮挡楼龄新 详细咨询维护人浩然",
+            price: 630.0,
+            area: 90.88,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "芍药居",
+            community: "芍药居北里小区",
+            lat: 39.983917,
+            lng: 116.431356,
+            orientation: "南",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "安福苑 两室一厅一卫 满五",
+            price: 200.0,
+            area: 87.24,
+            layout: "2室1厅1卫",
+            district: "昌平",
+            street: "昌平县城",
+            community: "安福苑",
+            lat: 40.220952,
+            lng: 116.231034,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "呼家楼地铁人民日报社 团结湖公园旁 南北三居",
+            price: 352.0,
+            area: 65.99,
+            layout: "3室1厅1卫",
+            district: "朝阳",
+            street: "团结湖",
+            community: "水碓子西里",
+            lat: 39.924678,
+            lng: 116.467645,
+            orientation: "西南",
+            floor: "中层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "刘家窑南三环中路2室1厅",
+            price: 189.0,
+            area: 60.7,
+            layout: "2室1厅1卫",
+            district: "丰台",
+            street: "刘家窑",
+            community: "南三环中路59号院",
+            lat: 39.857539,
+            lng: 116.41314,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "四环边：方舟苑 总价低全明格局两居室 紧邻宜家 中央美院",
+            price: 415.0,
+            area: 99.7,
+            layout: "3室1厅1卫",
+            district: "朝阳",
+            street: "花家地",
+            community: "方舟苑",
+            lat: 39.979057,
+            lng: 116.466687,
+            orientation: "东北",
+            floor: "低层(共24层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "北三环惠新西街次新房近地铁急售二居 中间楼层采光视野好有车位",
+            price: 852.0,
+            area: 94.7,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "惠新里",
+            community: "北京书院",
+            lat: 39.977958,
+            lng: 116.422055,
+            orientation: "西南",
+            floor: "中层(共21层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "527 起拍 朝阳区奥林匹克公园 上元君庭 159平东南三居",
+            price: 527.0,
+            area: 159.33,
+            layout: "3室2厅2卫",
+            district: "朝阳",
+            street: "奥林匹克公园",
+            community: "上元君庭",
+            lat: 40.002207,
+            lng: 116.391758,
+            orientation: "东南",
+            floor: "高层(共35层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "海淀二环外次新房 魏公村佳苑93平 南北三居 586 法拍",
+            price: 586.0,
+            area: 93.7,
+            layout: "3室1厅1卫",
+            district: "海淀",
+            street: "魏公村",
+            community: "魏公村佳苑",
+            lat: 39.955313,
+            lng: 116.319712,
+            orientation: "南北",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "朝青四惠 兴隆家园三期 全南大两居 带超大落地窗大阳台",
+            price: 475.0,
+            area: 100.49,
+            layout: "2室2厅1卫",
+            district: "朝阳",
+            street: "高碑店",
+            community: "兴隆家园(北区)",
+            lat: 39.912431,
+            lng: 116.52343,
+            orientation: "南",
+            floor: "低层(共23层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "天通苑天通苑东一区上下复式，视野好可以配合转商",
+            price: 369.0,
+            area: 214.17,
+            layout: "4室3厅3卫",
+            district: "昌平",
+            street: "天通苑",
+            community: "天通东苑一区",
+            lat: 40.070148,
+            lng: 116.431946,
+            orientation: "南北",
+            floor: "高层(共7层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "紫金四区 全南向两居室  近地铁18号线 诚意出",
+            price: 255.0,
+            area: 72.0,
+            layout: "3室1厅1卫",
+            district: "昌平",
+            street: "回龙观",
+            community: "新干线家园四区",
+            lat: 40.078997,
+            lng: 116.378637,
+            orientation: "南",
+            floor: "中层(共18层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "万年花城一期 首经贸中街1号院 电梯房 出行方便  近地铁",
+            price: 430.0,
+            area: 109.44,
+            layout: "3室1厅1卫",
+            district: "丰台",
+            street: "玉泉营",
+            community: "首经贸中街1号院",
+            lat: 39.841185,
+            lng: 116.324565,
+            orientation: "南北",
+            floor: "高层(共21层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "新上，  户型，上下两层复式，看房有钥匙，可  ，价格能谈",
+            price: 245.0,
+            area: 132.4,
+            layout: "3室2厅2卫",
+            district: "大兴",
+            street: "大兴周边",
+            community: "恒盛小镇艺墅",
+            lat: 39.650777,
+            lng: 116.639677,
+            orientation: "南北",
+            floor: "高层(共11层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "东二环 长安驿 新上2居室 单价4万 满5一套 诚意出售",
+            price: 419.0,
+            area: 104.01,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "建外大街",
+            community: "长安驿",
+            lat: 39.906344,
+            lng: 116.444667,
+            orientation: "北",
+            floor: "中层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "万科物业直租 假日风景 精装两居 南北通透 近地铁 拎包住",
+            price: 550.0,
+            area: 98.2,
+            layout: "2室2厅1卫",
+            district: "丰台",
+            street: "青塔",
+            community: "万科假日风景(C区)",
+            lat: 39.88871,
+            lng: 116.261499,
+            orientation: "南北",
+            floor: "低层(共9层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "鸟巢旁北四环亚运村 96年钢混 近地铁 南北三阳台 看房方便",
+            price: 435.0,
+            area: 79.6,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "亚运村",
+            community: "安慧里(五区)",
+            lat: 39.99235,
+            lng: 116.411905,
+            orientation: "南北",
+            floor: "低层(共12层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "中海云筑(公寓住宅) 集中供暖 南北通透 刚需小三居 满五",
+            price: 197.0,
+            area: 88.73,
+            layout: "3室1厅1卫",
+            district: "大兴",
+            street: "庞各庄",
+            community: "中海云筑(公寓住宅)",
+            lat: 39.631394,
+            lng: 116.307511,
+            orientation: "南北",
+            floor: "中层(共9层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "百子湾地铁口  精装修别墅  拎包入住  急售  价格可谈",
+            price: 850.0,
+            area: 226.15,
+            layout: "4室2厅3卫",
+            district: "朝阳",
+            street: "百子湾",
+            community: "中海安德鲁斯庄园(西区)",
+            lat: 39.884323,
+            lng: 116.522837,
+            orientation: "南",
+            floor: "共4层",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "国贸CBD华业玫瑰东方南北通透三面采光三居落地窗83%使用率",
+            price: 920.0,
+            area: 140.28,
+            layout: "3室2厅2卫",
+            district: "朝阳",
+            street: "CBD",
+            community: "华业玫瑰东方",
+            lat: 39.918763,
+            lng: 116.485692,
+            orientation: "南北",
+            floor: "低层(共18层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "工体三里屯 2011年新小区 70年住宅 可以高   随时看",
+            price: 318.0,
+            area: 62.5,
+            layout: "1室1厅1卫",
+            district: "朝阳",
+            street: "三里屯",
+            community: "永利国际",
+            lat: 39.935589,
+            lng: 116.454118,
+            orientation: "西",
+            floor: "高层(共23层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井苹果社区北区2室2厅",
+            price: 419.0,
+            area: 109.45,
+            layout: "2室2厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "苹果社区(北区)",
+            lat: 39.898789,
+            lng: 116.469955,
+            orientation: "东南",
+            floor: "中层(共33层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "良乡瑞雪春堂一里2室1厅",
+            price: 178.0,
+            area: 89.04,
+            layout: "2室1厅1卫",
+            district: "房山",
+            street: "良乡",
+            community: "瑞雪春堂",
+            lat: 39.718799,
+            lng: 116.150006,
+            orientation: "南",
+            floor: "高层(共17层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "急售新上苏州桥电梯房次新小区精装修拎包入住",
+            price: 430.0,
+            area: 66.91,
+            layout: "2室1厅1卫",
+            district: "海淀",
+            street: "苏州桥",
+            community: "紫金庄园",
+            lat: 39.966109,
+            lng: 116.309061,
+            orientation: "西北",
+            floor: "低层(共22层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "天虹周边，品质三居，配套成熟，单价   多",
+            price: 839.0,
+            area: 93.4,
+            layout: "3室1厅1卫",
+            district: "西城",
+            street: "广安门外",
+            community: "远见名苑(三期)",
+            lat: 39.886265,
+            lng: 116.339557,
+            orientation: "西北",
+            floor: "中层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "约谈不排队 南区  不临街  五福玲珑居中间层 随时看",
+            price: 390.0,
+            area: 73.73,
+            layout: "2室1厅1卫",
+            district: "海淀",
+            street: "四季青",
+            community: "五福玲珑居",
+            lat: 39.939354,
+            lng: 116.286389,
+            orientation: "南北",
+            floor: "中层(共15层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "6月22日开拍 公益西桥 角门西 电梯房",
+            price: 324.0,
+            area: 102.92,
+            layout: "2室2厅1卫",
+            district: "丰台",
+            street: "马家堡",
+            community: "星河苑1号院",
+            lat: 39.838892,
+            lng: 116.366403,
+            orientation: "东南",
+            floor: "中层(共18层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "北京南站世纪金色嘉园2室1厅",
+            price: 458.0,
+            area: 92.9,
+            layout: "2室1厅1卫",
+            district: "丰台",
+            street: "右安门",
+            community: "世纪金色嘉园",
+            lat: 39.869221,
+            lng: 116.372093,
+            orientation: "西南",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "（清！检漏288）西红门双地铁！精装准现房！双地铁成熟配套",
+            price: 417.0,
+            area: 79.0,
+            layout: "3室2厅1卫",
+            district: "大兴",
+            street: "西红门",
+            community: "京玺",
+            lat: 39.784595,
+            lng: 116.35236,
+            orientation: "南北",
+            floor: "未知",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "新出诚售两居 价格有惊喜！落地窗 阳台方正 满五唯一 诚意出",
+            price: 440.0,
+            area: 88.83,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "北苑",
+            community: "北京城建世华泊郡",
+            lat: 40.049712,
+            lng: 116.421912,
+            orientation: "南",
+            floor: "低层(共16层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "龙湖时代天街东区，东西通透复式两居，中间楼层",
+            price: 199.0,
+            area: 86.02,
+            layout: "2室1厅1卫",
+            district: "大兴",
+            street: "生物医药基地",
+            community: "龙湖时代天街(东区)",
+            lat: 39.68651,
+            lng: 116.321662,
+            orientation: "东西",
+            floor: "高层(共25层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "出门安河桥北物美华联幸福超市清河之源，三居双卫拎包可住",
+            price: 569.0,
+            area: 90.86,
+            layout: "3室1厅1卫",
+            district: "海淀",
+            street: "马连洼",
+            community: "裕祺隆园",
+            lat: 40.014726,
+            lng: 116.271644,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "三地铁环绕电梯房南北通透 带正规大客厅 能当三居室 核心地段",
+            price: 328.0,
+            area: 69.56,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "甜水园",
+            community: "秀水园小区",
+            lat: 39.92939,
+            lng: 116.47595,
+            orientation: "南北",
+            floor: "低层(共14层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "朝阳大悦城附近 南向一居 明厨明卫 二次精装 拎包入住",
+            price: 450.0,
+            area: 67.26,
+            layout: "1室1厅1卫",
+            district: "朝阳",
+            street: "朝青板块",
+            community: "润枫水尚(西区)",
+            lat: 39.927205,
+            lng: 116.513592,
+            orientation: "南",
+            floor: "低层(共18层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "霁月园 板楼 商业配套齐全 小三房 高楼层视野好   清晰",
+            price: 239.0,
+            area: 100.53,
+            layout: "3室1厅1卫",
+            district: "门头沟",
+            street: "大峪",
+            community: "霁月园",
+            lat: 39.932429,
+            lng: 116.111796,
+            orientation: "东西",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "鲁谷永乐西区 近地铁 中间楼层 交通便捷 商业配套成熟",
+            price: 205.0,
+            area: 59.56,
+            layout: "2室1厅1卫",
+            district: "石景山",
+            street: "鲁谷",
+            community: "鲁谷永乐西区",
+            lat: 39.906304,
+            lng: 116.223015,
+            orientation: "南北",
+            floor: "中层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "龙山华府，电梯房，两居室，南北通透，中间楼层，价格可聊。",
+            price: 193.0,
+            area: 80.7,
+            layout: "2室1厅1卫",
+            district: "昌平",
+            street: "昌平县城",
+            community: "龙山华府",
+            lat: 40.198948,
+            lng: 116.246709,
+            orientation: "南北",
+            floor: "高层(共21层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "新上和谐二区，紧邻回龙观东大街，南向双落地阳台两居，全明格局",
+            price: 279.0,
+            area: 99.06,
+            layout: "2室1厅1卫",
+            district: "昌平",
+            street: "回龙观",
+            community: "和谐家园(二区)",
+            lat: 40.08431,
+            lng: 116.360147,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "北关天赐良园东三期2室1厅",
+            price: 199.0,
+            area: 93.23,
+            layout: "2室1厅1卫",
+            district: "通州",
+            street: "物资学院路",
+            community: "天赐良园(东区)",
+            lat: 39.926431,
+            lng: 116.641438,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "19号线三轨草桥站  今日草桥二居采光好 全明户型好 次新房",
+            price: 458.0,
+            area: 93.63,
+            layout: "2室1厅1卫",
+            district: "丰台",
+            street: "草桥",
+            community: "今日草桥小区",
+            lat: 39.84622,
+            lng: 116.352938,
+            orientation: "西",
+            floor: "低层(共30层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "绿岛家园  高楼层 大两居室 南北户型 采光好 明卫",
+            price: 210.0,
+            area: 102.11,
+            layout: "2室1厅1卫",
+            district: "门头沟",
+            street: "城子街道",
+            community: "绿岛家园",
+            lat: 39.94241,
+            lng: 116.105299,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "天通苑2室1厅 带电梯 出行方便 紧挨地铁 商品房出售",
+            price: 265.0,
+            area: 92.99,
+            layout: "3室1厅1卫",
+            district: "昌平",
+            street: "天通苑",
+            community: "天通东苑一区",
+            lat: 40.070148,
+            lng: 116.431946,
+            orientation: "西南",
+            floor: "中层(共32层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "大兴周边 恒盛小镇 别墅 南北通透 装修好 满五 双卫",
+            price: 290.0,
+            area: 183.0,
+            layout: "7室3厅3卫",
+            district: "大兴",
+            street: "大兴周边",
+            community: "恒盛小镇艺墅",
+            lat: 39.650777,
+            lng: 116.639677,
+            orientation: "南北",
+            floor: "共4层",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "望京花家地小区2室1厅",
+            price: 220.0,
+            area: 55.59,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "花家地",
+            community: "花家地小区",
+            lat: 39.983244,
+            lng: 116.469165,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "赵公口康泽园小区2室1厅",
+            price: 199.0,
+            area: 65.73,
+            layout: "2室1厅1卫",
+            district: "丰台",
+            street: "石榴庄",
+            community: "康泽园",
+            lat: 39.841195,
+            lng: 116.40987,
+            orientation: "东北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "紫竹桥 车道沟地铁10号线旁 光线好 交通方便",
+            price: 388.0,
+            area: 70.3,
+            layout: "3室1厅1卫",
+            district: "海淀",
+            street: "车道沟",
+            community: "车道沟社区",
+            lat: 39.945548,
+            lng: 116.299241,
+            orientation: "西北",
+            floor: "高层(共14层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "玉泉路  玉泉路小区  3室  1厅",
+            price: 249.0,
+            area: 72.0,
+            layout: "3室1厅1卫",
+            district: "石景山",
+            street: "玉泉路",
+            community: "玉泉路11号院",
+            lat: 39.916104,
+            lng: 116.249239,
+            orientation: "南北",
+            floor: "共4层",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "金台路 红庙 慈云寺 南北通透 近地铁 急售",
+            price: 199.0,
+            area: 53.37,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "红庙",
+            community: "延静里中街小区",
+            lat: 39.916277,
+            lng: 116.483782,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "西潞苑 装修好 商圈成熟 南北通透 集中供暖 高楼层采光充足",
+            price: 186.0,
+            area: 94.37,
+            layout: "2室1厅1卫",
+            district: "通州",
+            street: "北关",
+            community: "西潞苑",
+            lat: 39.935566,
+            lng: 116.658642,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "南北3居380萬拿下 朱辛庄地铁口600 洋房现房",
+            price: 490.0,
+            area: 79.0,
+            layout: "2室2厅1卫",
+            district: "昌平",
+            street: "龙泽",
+            community: "越秀·星樾",
+            lat: 40.071984,
+            lng: 116.325874,
+            orientation: "南",
+            floor: "未知",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井好房 南北三居 前后不临街 温馨舒适  随时能看~",
+            price: 595.0,
+            area: 89.05,
+            layout: "3室2厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "南北",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "急售 急售 急售 双井 百环家园  满五年   随时看房",
+            price: 419.0,
+            area: 95.78,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "西",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "新上首城主朝南落地窗，带燃气，可以设计为二居",
+            price: 450.0,
+            area: 69.68,
+            layout: "1室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "东南",
+            floor: "高层(共22层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "东三环双井~首城国际~带明卫全明格局~精装修拎包住~",
+            price: 595.0,
+            area: 88.27,
+            layout: "2室2厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "东南",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "三环旁~首城国际~2013年次新盘~安静不临街~看房随时~",
+            price: 678.0,
+            area: 89.89,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "南",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井百环家园3室1厅",
+            price: 639.0,
+            area: 139.75,
+            layout: "3室1厅2卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "东南",
+            floor: "低层(共27层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "东三环   双井合生汇  124平南  两居",
+            price: 465.0,
+            area: 124.0,
+            layout: "2室1厅2卫",
+            district: "朝阳",
+            street: "双井",
+            community: "九龙花园",
+            lat: 39.894317,
+            lng: 116.469704,
+            orientation: "南北",
+            floor: "低层(共22层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "CBD繁华地段,双井次新流量盘,诚意出售,南向正规一居室.",
+            price: 398.0,
+            area: 65.0,
+            layout: "1室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "南",
+            floor: "中层(共18层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井九龙花园2室1厅 高层无遮挡 合生汇双井地铁旁",
+            price: 350.0,
+            area: 82.45,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "九龙花园",
+            lat: 39.894317,
+            lng: 116.469704,
+            orientation: "东南",
+            floor: "高层(共20层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井百环家园南向三居室，户型好，诚意出售！",
+            price: 570.0,
+            area: 125.51,
+            layout: "3室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "东南",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井百环家园2室1厅",
+            price: 465.0,
+            area: 111.72,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "东北",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "355萬 城六区浅山低密洋房现房    旁近商场 精装大三居",
+            price: 428.0,
+            area: 95.0,
+            layout: "3室2厅2卫",
+            district: "石景山",
+            street: "五里坨",
+            community: "中交·伴山观岚",
+            lat: 39.967225,
+            lng: 116.14319,
+            orientation: "南北",
+            floor: "未知",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "（海淀北精装三居392）朱辛庄地铁，6-8层洋房90得房率",
+            price: 515.0,
+            area: 92.0,
+            layout: "3室2厅2卫",
+            district: "昌平",
+            street: "沙河",
+            community: "星耀未来",
+            lat: 40.141587,
+            lng: 116.270449,
+            orientation: "南北",
+            floor: "未知",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井首城国际B区2室1厅 全南两居室 中高层 精装修",
+            price: 650.0,
+            area: 89.9,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "南",
+            floor: "中层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双井地铁口时代国际乐成国际急售两居室 自住",
+            price: 650.0,
+            area: 93.11,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "时代国际嘉园",
+            lat: 39.894708,
+            lng: 116.465181,
+            orientation: "南北",
+            floor: "低层(共12层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "（必卖好房！！）百环家园 精装修 采光好 视野开阔 近地铁",
+            price: 425.0,
+            area: 103.59,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "双井",
+            community: "百环家园",
+            lat: 39.890299,
+            lng: 116.46498,
+            orientation: "西",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "（清盘    ）海淀  户型实用三居，精装现房",
+            price: 240.0,
+            area: 78.0,
+            layout: "3室2厅1卫",
+            district: "昌平",
+            street: "阳坊",
+            community: "北京城建·国誉燕园",
+            lat: 40.159702,
+            lng: 116.179775,
+            orientation: "南",
+            floor: "未知",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "商品房 房龄新 南北通透 集中供暖 刚需小三居 满五唯一",
+            price: 580.0,
+            area: 90.99,
+            layout: "3室1厅1卫",
+            district: "大兴",
+            street: "亦庄",
+            community: "金域东郡",
+            lat: 39.753772,
+            lng: 116.487824,
+            orientation: "南北",
+            floor: "中层(共11层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "天宫院金科天籁城3室1厅",
+            price: 265.0,
+            area: 89.84,
+            layout: "3室1厅1卫",
+            district: "大兴",
+            street: "生物医药基地",
+            community: "金科嘉苑(公寓住宅)",
+            lat: 39.682946,
+            lng: 116.323357,
+            orientation: "南北",
+            floor: "中层(共29层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "芍药居北里南向大两居全天采光无遮挡楼龄新 详细咨询维护人浩然",
+            price: 630.0,
+            area: 90.88,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "芍药居",
+            community: "芍药居北里小区",
+            lat: 39.983917,
+            lng: 116.431356,
+            orientation: "南",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "丽园东里 小三居 满五 近医院 南北通透 交通便利",
+            price: 256.0,
+            area: 89.41,
+            layout: "3室1厅1卫",
+            district: "大兴",
+            street: "枣园",
+            community: "丽园东里",
+            lat: 39.749881,
+            lng: 116.329775,
+            orientation: "南北",
+            floor: "低层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "悦泽苑一层下跃南北通透一层无遮挡采光好！",
+            price: 650.0,
+            area: 162.5,
+            layout: "4室4厅3卫",
+            district: "延庆",
+            street: "延庆城区",
+            community: "悦泽苑",
+            lat: 40.451001,
+            lng: 115.979083,
+            orientation: "南北",
+            floor: "低层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "朝南 楼层好 商业配套齐全 房龄新 商品房 满五 房东急置换",
+            price: 199.0,
+            area: 76.72,
+            layout: "2室1厅1卫",
+            district: "门头沟",
+            street: "永定",
+            community: "北京城建上悦居(东区)",
+            lat: 39.902783,
+            lng: 116.106671,
+            orientation: "南",
+            floor: "中层(共21层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "527 起拍 朝阳区奥林匹克公园 上元君庭 159平东南三居",
+            price: 527.0,
+            area: 159.33,
+            layout: "3室2厅2卫",
+            district: "朝阳",
+            street: "奥林匹克公园",
+            community: "上元君庭",
+            lat: 40.002207,
+            lng: 116.391758,
+            orientation: "东南",
+            floor: "高层(共35层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "海淀二环外次新房 魏公村佳苑93平 南北三居 586 法拍",
+            price: 586.0,
+            area: 93.7,
+            layout: "3室1厅1卫",
+            district: "海淀",
+            street: "魏公村",
+            community: "魏公村佳苑",
+            lat: 39.955313,
+            lng: 116.319712,
+            orientation: "南北",
+            floor: "高层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "紫金四区 全南向两居室  近地铁18号线 诚意出",
+            price: 255.0,
+            area: 72.0,
+            layout: "3室1厅1卫",
+            district: "昌平",
+            street: "回龙观",
+            community: "新干线家园四区",
+            lat: 40.078997,
+            lng: 116.378637,
+            orientation: "南",
+            floor: "中层(共18层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "南二环，右安门南北通透带客厅的两居，中间层，诚意出售",
+            price: 299.0,
+            area: 62.2,
+            layout: "2室2厅1卫",
+            district: "丰台",
+            street: "右安门",
+            community: "玉林里",
+            lat: 39.863726,
+            lng: 116.357859,
+            orientation: "南北",
+            floor: "中层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "此房急售  国贸双井 首城国际 地铁口 复式 租金高",
+            price: 198.0,
+            area: 62.85,
+            layout: "2室1厅2卫",
+            district: "朝阳",
+            street: "双井",
+            community: "首城国际",
+            lat: 39.890437,
+            lng: 116.469764,
+            orientation: "北",
+            floor: "中层(共16层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "新上，  户型，上下两层复式，看房有钥匙，可  ，价格能谈",
+            price: 245.0,
+            area: 132.4,
+            layout: "3室2厅2卫",
+            district: "大兴",
+            street: "大兴周边",
+            community: "恒盛小镇艺墅",
+            lat: 39.650777,
+            lng: 116.639677,
+            orientation: "南北",
+            floor: "高层(共11层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "怡馨家园 商业配套齐全 满五 近地铁 高楼层视野无遮挡",
+            price: 240.0,
+            area: 92.88,
+            layout: "2室1厅1卫",
+            district: "顺义",
+            street: "顺义城区",
+            community: "怡馨家园",
+            lat: 40.119657,
+            lng: 116.648117,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "东二环 长安驿 新上2居室 单价4万 满5一套 诚意出售",
+            price: 419.0,
+            area: 104.01,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "建外大街",
+            community: "长安驿",
+            lat: 39.906344,
+            lng: 116.444667,
+            orientation: "北",
+            floor: "中层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "鸟巢旁北四环亚运村 96年钢混 近地铁 南北三阳台 看房方便",
+            price: 435.0,
+            area: 79.6,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "亚运村",
+            community: "安慧里(五区)",
+            lat: 39.99235,
+            lng: 116.411905,
+            orientation: "南北",
+            floor: "低层(共12层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "国贸CBD华业玫瑰东方南北通透三面采光三居落地窗83%使用率",
+            price: 920.0,
+            area: 140.28,
+            layout: "3室2厅2卫",
+            district: "朝阳",
+            street: "CBD",
+            community: "华业玫瑰东方",
+            lat: 39.918763,
+            lng: 116.485692,
+            orientation: "南北",
+            floor: "低层(共18层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "首开国风美仑 满二   带电梯 正规商品房 精装好房 小三居",
+            price: 248.0,
+            area: 101.96,
+            layout: "3室2厅2卫",
+            district: "通州",
+            street: "马驹桥",
+            community: "首开国风美仑",
+            lat: 39.769089,
+            lng: 116.585562,
+            orientation: "南北",
+            floor: "低层(共16层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "君山别墅 （价格可聊）（拎包入住）（种植自由）（环境优美）",
+            price: 859.0,
+            area: 398.0,
+            layout: "4室2厅3卫",
+            district: "密云",
+            street: "密云水库别墅区",
+            community: "君山别墅",
+            lat: 40.461455,
+            lng: 116.91522,
+            orientation: "南北",
+            floor: "共3层",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "工体三里屯 2011年新小区 70年住宅 可以高   随时看",
+            price: 318.0,
+            area: 62.5,
+            layout: "1室1厅1卫",
+            district: "朝阳",
+            street: "三里屯",
+            community: "永利国际",
+            lat: 39.935589,
+            lng: 116.454118,
+            orientation: "西",
+            floor: "高层(共23层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "杨庄中区 新上 正规两居室 精装修 满五唯一",
+            price: 185.0,
+            area: 68.66,
+            layout: "2室1厅1卫",
+            district: "石景山",
+            street: "杨庄",
+            community: "杨庄中区",
+            lat: 39.922711,
+            lng: 116.192989,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "这套必看！挂牌198可谈，满五唯一，采光",
+            price: 212.0,
+            area: 71.19,
+            layout: "2室2厅1卫",
+            district: "丰台",
+            street: "云岗",
+            community: "云岗南区东里23号院",
+            lat: 39.805,
+            lng: 116.161788,
+            orientation: "南北",
+            floor: "共5层",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "东惠家园二期 次新房 南北两居室 满五唯一 看房方便",
+            price: 220.0,
+            area: 89.71,
+            layout: "2室2厅1卫",
+            district: "通州",
+            street: "次渠",
+            community: "东惠家园二期",
+            lat: 39.785923,
+            lng: 116.588773,
+            orientation: "南",
+            floor: "低层(共28层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "润杰经典 两室一厅一卫 满五",
+            price: 228.0,
+            area: 87.67,
+            layout: "2室1厅1卫",
+            district: "昌平",
+            street: "昌平县城",
+            community: "润杰经典创新园",
+            lat: 40.210713,
+            lng: 116.239251,
+            orientation: "南北",
+            floor: "中层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "天地神通 益田影人四季花园 电梯房 精装修 满五可议价",
+            price: 173.0,
+            area: 98.35,
+            layout: "2室2厅1卫",
+            district: "怀柔",
+            street: "怀柔城区",
+            community: "益田影人四季花园",
+            lat: 40.283846,
+            lng: 116.676044,
+            orientation: "南北",
+            floor: "中层(共8层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "尚书苑 三室两厅两卫 满五",
+            price: 280.0,
+            area: 128.14,
+            layout: "3室2厅2卫",
+            district: "延庆",
+            street: "延庆城区",
+            community: "尚书苑小区",
+            lat: 40.468522,
+            lng: 115.979914,
+            orientation: "南北",
+            floor: "低层(共9层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "368 起拍 朝阳区小红门 江南山水 130平 南北三居",
+            price: 368.0,
+            area: 130.55,
+            layout: "3室2厅2卫",
+            district: "朝阳",
+            street: "小红门",
+            community: "江南山水",
+            lat: 39.832533,
+            lng: 116.46233,
+            orientation: "南北",
+            floor: "中层(共12层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "五道口展春园南北两居全明格局，满五唯一",
+            price: 320.0,
+            area: 54.3,
+            layout: "2室1厅1卫",
+            district: "海淀",
+            street: "五道口",
+            community: "展春园小区",
+            lat: 39.988833,
+            lng: 116.3417,
+            orientation: "南北",
+            floor: "低层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "丨新上好房丨南二环方庄芳城园单独物业三居采光好",
+            price: 388.0,
+            area: 100.85,
+            layout: "3室1厅1卫",
+            district: "丰台",
+            street: "方庄",
+            community: "芳城园(一区)",
+            lat: 39.868308,
+            lng: 116.43508,
+            orientation: "西南",
+            floor: "高层(共31层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "天宫院新源时代2室1厅",
+            price: 170.0,
+            area: 88.91,
+            layout: "2室1厅1卫",
+            district: "大兴",
+            street: "生物医药基地",
+            community: "新源时代小区",
+            lat: 39.689894,
+            lng: 116.326765,
+            orientation: "南北",
+            floor: "低层(共18层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "石佛营地铁观湖国际南院124.25平     南北通透",
+            price: 661.0,
+            area: 124.25,
+            layout: "3室1厅1卫",
+            district: "朝阳",
+            street: "石佛营",
+            community: "国兴观湖国际(南院)",
+            lat: 39.937123,
+            lng: 116.493214,
+            orientation: "南北",
+            floor: "低层(共16层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "小红门 326起拍 急售 江南府 南北三居 视野好 配套全",
+            price: 326.0,
+            area: 106.67,
+            layout: "3室2厅2卫",
+            district: "朝阳",
+            street: "十八里店",
+            community: "江南府",
+            lat: 39.826592,
+            lng: 116.469253,
+            orientation: "南北",
+            floor: "高层(共27层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "龙湖时代天街东区，东西通透复式两居，中间楼层",
+            price: 199.0,
+            area: 86.02,
+            layout: "2室1厅1卫",
+            district: "大兴",
+            street: "生物医药基地",
+            community: "龙湖时代天街(东区)",
+            lat: 39.68651,
+            lng: 116.321662,
+            orientation: "东西",
+            floor: "高层(共25层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "九棵树(家乐福)海通梧桐苑2室2厅",
+            price: 238.0,
+            area: 92.05,
+            layout: "2室2厅1卫",
+            district: "通州",
+            street: "九棵树",
+            community: "海通梧桐苑",
+            lat: 39.875175,
+            lng: 116.641381,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "昌平安福苑 房龄新  两居带独立客厅  院内停车方便看房联系",
+            price: 195.0,
+            area: 87.24,
+            layout: "2室1厅1卫",
+            district: "昌平",
+            street: "昌平县城",
+            community: "安福苑",
+            lat: 40.220952,
+            lng: 116.231034,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "清华大学家属院 新上 全明户型 不临街 业主诚意出售",
+            price: 295.0,
+            area: 41.9,
+            layout: "1室1厅1卫",
+            district: "海淀",
+            street: "五道口",
+            community: "西王庄小区",
+            lat: 39.996994,
+            lng: 116.335166,
+            orientation: "南",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "玉泉营首经贸中街1号院2室1厅",
+            price: 350.0,
+            area: 85.64,
+            layout: "2室1厅1卫",
+            district: "丰台",
+            street: "玉泉营",
+            community: "首经贸中街1号院",
+            lat: 39.841185,
+            lng: 116.324565,
+            orientation: "西南",
+            floor: "低层(共21层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "成熟社区 近地铁线 坝鑫家园 精装南北两居 业主善良诚心出售",
+            price: 273.0,
+            area: 80.0,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "东坝",
+            community: "坝鑫家园",
+            lat: 39.960127,
+            lng: 116.540826,
+            orientation: "南北",
+            floor: "高层(共21层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "龙山华府，电梯房，两居室，南北通透，中间楼层，价格可聊。",
+            price: 193.0,
+            area: 80.7,
+            layout: "2室1厅1卫",
+            district: "昌平",
+            street: "昌平县城",
+            community: "龙山华府",
+            lat: 40.198948,
+            lng: 116.246709,
+            orientation: "南北",
+            floor: "高层(共21层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "必看好房）总价5打头 2居价格买3居 满五年不临街双地铁",
+            price: 595.0,
+            area: 115.76,
+            layout: "3室2厅2卫",
+            district: "海淀",
+            street: "马连洼",
+            community: "天秀花园安和园",
+            lat: 40.019748,
+            lng: 116.273566,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "满五 商业配套齐全 电梯房 近地铁 刚需两居 南北通透",
+            price: 270.0,
+            area: 88.62,
+            layout: "2室2厅0卫",
+            district: "大兴",
+            street: "枣园",
+            community: "彩虹新城",
+            lat: 39.749951,
+            lng: 116.335497,
+            orientation: "东南",
+            floor: "高层(共16层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "天通苑2室1厅 带电梯 出行方便 紧挨地铁 商品房出售",
+            price: 265.0,
+            area: 92.99,
+            layout: "3室1厅1卫",
+            district: "昌平",
+            street: "天通苑",
+            community: "天通东苑一区",
+            lat: 40.070148,
+            lng: 116.431946,
+            orientation: "西南",
+            floor: "中层(共32层)",
+            decoration: "未知",
+            city: "北京"
+        },
+{
+            title: "双地铁步行能到 小区中心前后不临街 户型方正通透户型看房方便",
+            price: 245.0,
+            area: 57.55,
+            layout: "2室1厅1卫",
+            district: "朝阳",
+            street: "甜水园",
+            community: "秀水园小区",
+            lat: 39.92939,
+            lng: 116.47595,
+            orientation: "南北",
+            floor: "高层(共6层)",
+            decoration: "未知",
+            city: "北京"
+        }
+];
+        
+        function calculateDistance(lat1, lng1, lat2, lng2) {
+            const R = 6371000;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLng = (lng2 - lng1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng/2) * Math.sin(dLng/2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        }
+        
+        function initMap() {
+            if (typeof AMap === 'undefined') {
+                console.error('高德地图API加载失败');
+                document.getElementById('map').innerHTML = '<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;color:#71767b;background:#1a1f25;">地图加载中...</div>';
+                return;
+            }
+            
+            map = new AMap.Map('map', {
+                center: [WORK_LOCATION.lng, WORK_LOCATION.lat],
+                zoom: 11,
+                mapStyle: 'amap://styles/dark'
+            });
+            
+            var workMarker = new AMap.Marker({
+                position: [WORK_LOCATION.lng, WORK_LOCATION.lat],
+                icon: new AMap.Icon({
+                    size: new AMap.Size(32, 32),
+                    image: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23ef4444"%3E%3Cpath d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/%3E%3C/svg%3E',
+                    imageSize: new AMap.Size(32, 32)
+                }),
+                title: '工作地点'
+            });
+            map.add(workMarker);
+            
+            var circle = new AMap.Circle({
+                center: [WORK_LOCATION.lng, WORK_LOCATION.lat],
+                radius: 5000,
+                strokeColor: '#ef4444',
+                strokeOpacity: 0.8,
+                strokeWeight: 2,
+                fillColor: '#ef4444',
+                fillOpacity: 0.1
+            });
+            map.add(circle);
+            
+            var circle2 = new AMap.Circle({
+                center: [WORK_LOCATION.lng, WORK_LOCATION.lat],
+                radius: 10000,
+                strokeColor: '#f97316',
+                strokeOpacity: 0.5,
+                strokeWeight: 1,
+                strokeStyle: 'dashed',
+                fillColor: '#f97316',
+                fillOpacity: 0.05
+            });
+            map.add(circle2);
+        }
+        
+        function updateMap() {
+            if (!map || typeof AMap === 'undefined') return;
+            
+            markers.forEach(m => map.remove(m));
+            markers = [];
+            
+            filteredData.forEach((house, index) => {
+                const color = house.distance < 5000 ? '#22c55e' : 
+                              house.distance < 10000 ? '#f97316' : '#3b82f6';
+                
+                const marker = new AMap.Marker({
+                    position: [house.lng, house.lat],
+                    icon: new AMap.Icon({
+                        size: new AMap.Size(24, 24),
+                        image: `data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="${encodeURIComponent(color)}"%3E%3Cpath d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/%3E%3C/svg%3E`,
+                        imageSize: new AMap.Size(24, 24)
+                    }),
+                    title: `${index + 1}. ${house.title}`,
+                    extData: house
+                });
+                
+                marker.on('click', function() {
+                    showHouseDetail(this.getExtData());
+                });
+                
+                markers.push(marker);
+                map.add(marker);
+            });
+            
+            if (markers.length > 0) {
+                map.setFitView(markers, false, [50, 50, 50, 50]);
+            }
+        }
+        
+        function updateStats() {
+            const total = filteredData.length;
+            const avgPrice = total > 0 ? (filteredData.reduce((sum, d) => sum + d.price, 0) / total).toFixed(1) : '-';
+            const avgArea = total > 0 ? (filteredData.reduce((sum, d) => sum + d.area, 0) / total).toFixed(1) : '-';
+            const avgUnit = total > 0 ? ((filteredData.reduce((sum, d) => sum + d.price, 0) * 10000 / total / (filteredData.reduce((sum, d) => sum + d.area, 0) / total))).toFixed(0) : '-';
+            
+            document.getElementById('statTotal').textContent = total;
+            document.getElementById('statAvgPrice').textContent = avgPrice;
+            document.getElementById('statAvgArea').textContent = avgArea;
+            document.getElementById('statAvgUnit').textContent = avgUnit;
+        }
+        
+        function updateFilters() {
+            document.getElementById('priceValue').textContent = document.getElementById('priceRange').value;
+            document.getElementById('areaValue').textContent = document.getElementById('areaRange').value;
+            
+            const districts = [...new Set(allData.map(d => d.district))].sort();
+            document.getElementById('districtFilter').innerHTML = districts.map(d => `<div class="checkbox-item active" data-value="${d}"><input type="checkbox" checked><span>${d}</span></div>`).join('');
+            
+            const layouts = [...new Set(allData.map(d => d.layout))].sort();
+            document.getElementById('layoutFilter').innerHTML = layouts.map(l => `<div class="checkbox-item active" data-value="${l}"><input type="checkbox" checked><span>${l}</span></div>`).join('');
+            
+            document.querySelectorAll('.checkbox-item').forEach(item => {
+                item.addEventListener('click', function() {
+                    this.classList.toggle('active');
+                    this.querySelector('input').checked = this.classList.contains('active');
+                    applyFilters();
+                });
+            });
+        }
+        
+        function applyFilters() {
+            const searchText = document.getElementById('searchInput').value.toLowerCase();
+            const maxPrice = parseFloat(document.getElementById('priceRange').value);
+            const maxArea = parseFloat(document.getElementById('areaRange').value);
+            const selectedDistricts = [...document.querySelectorAll('#districtFilter .checkbox-item.active')].map(item => item.dataset.value);
+            const selectedLayouts = [...document.querySelectorAll('#layoutFilter .checkbox-item.active')].map(item => item.dataset.value);
+            
+            filteredData = allData.filter(house => {
+                const matchSearch = !searchText || house.title.toLowerCase().includes(searchText) || house.community.toLowerCase().includes(searchText);
+                const matchPrice = house.price <= maxPrice;
+                const matchArea = house.area <= maxArea;
+                const matchDistrict = selectedDistricts.includes(house.district);
+                const matchLayout = selectedLayouts.includes(house.layout);
+                return matchSearch && matchPrice && matchArea && matchDistrict && matchLayout;
+            });
+            
+            updateStats();
+            updateHouseList();
+            updateMap();
+            updateCharts();
+            buildPredictionModel();
+            generateReport();
+        }
+        
+        function updateHouseList() {
+            const list = document.getElementById('houseList');
+            const displayData = filteredData.slice(0, 50);
+            list.innerHTML = displayData.map((house, index) => `
+                <div class="house-item" data-index="${filteredData.findIndex(d => d.title === house.title && d.price === house.price)}">
+                    <div class="house-title">${index + 1}. ${house.title}</div>
+                    <div class="house-meta">
+                        <span class="house-price">${house.price}万</span>
+                        <span>${house.area}㎡</span>
+                        <span>${house.layout}</span>
+                        <span>${house.district}</span>
+                    </div>
+                </div>
+            `).join('');
+            
+            document.querySelectorAll('.house-item').forEach(item => {
+                item.addEventListener('click', function() {
+                    const index = parseInt(this.dataset.index);
+                    showHouseDetail(filteredData[index]);
+                });
+            });
+        }
+        
+        function showHouseDetail(house) {
+            document.getElementById('modalTitle').textContent = house.title;
+            document.getElementById('modalPrice').textContent = `${house.price}万`;
+            document.getElementById('modalArea').textContent = `${house.area}㎡`;
+            document.getElementById('modalLayout').textContent = house.layout;
+            document.getElementById('modalDistrict').textContent = `${house.district} ${house.street}`;
+            document.getElementById('modalCommunity').textContent = house.community;
+            document.getElementById('modalOrientation').textContent = house.orientation;
+            document.getElementById('modalFloor').textContent = house.floor;
+            document.getElementById('modalDistance').textContent = `${(house.distance / 1000).toFixed(1)}公里`;
+            
+            if (typeof AMap !== 'undefined') {
+                const modalMapContainer = document.getElementById('modalMap');
+                modalMapContainer.innerHTML = '';
+                
+                setTimeout(() => {
+                    if (modalMap) {
+                        modalMap.destroy();
+                    }
+                    modalMap = new AMap.Map('modalMap', {
+                        center: [house.lng, house.lat],
+                        zoom: 15,
+                        mapStyle: 'amap://styles/dark'
+                    });
+                    
+                    new AMap.Marker({
+                        position: [house.lng, house.lat],
+                        icon: new AMap.Icon({
+                            size: new AMap.Size(32, 32),
+                            image: 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%231d9bf0"%3E%3Cpath d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/%3E%3C/svg%3E',
+                            imageSize: new AMap.Size(32, 32)
+                        })
+                    }).addTo(modalMap);
+                }, 100);
+            }
+            
+            document.getElementById('houseModal').classList.add('active');
+        }
+        
+        function closeModal() {
+            document.getElementById('houseModal').classList.remove('active');
+        }
+        
+        function updateCharts() {
+            const districtCounts = filteredData.reduce((acc, d) => { acc[d.district] = (acc[d.district] || 0) + 1; return acc; }, {});
+            const districtChart = echarts.init(document.getElementById('districtChart'));
+            districtChart.setOption({
+                tooltip: { trigger: 'item' },
+                legend: { orient: 'vertical', right: 10, top: 'center', textStyle: { color: '#e7e9ea' } },
+                series: [{ type: 'pie', radius: ['40%', '70%'], label: { show: false }, data: Object.entries(districtCounts).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 10) }],
+                color: ['#1d9bf0', '#22c55e', '#f97316', '#a855f7', '#ec4899', '#3b82f6', '#8b5cf6', '#06b6d4', '#f59e0b', '#ef4444']
+            });
+            
+            const priceBins = [0, 200, 300, 400, 500, 800, Infinity];
+            const priceLabels = ['200万以下', '200-300万', '300-400万', '400-500万', '500-800万', '800万以上'];
+            const priceCounts = new Array(priceBins.length - 1).fill(0);
+            filteredData.forEach(d => { for (let i = 0; i < priceBins.length - 1; i++) { if (d.price >= priceBins[i] && d.price < priceBins[i + 1]) { priceCounts[i]++; break; } } });
+            
+            const priceChart = echarts.init(document.getElementById('priceChart'));
+            priceChart.setOption({
+                tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'category', data: priceLabels, axisLabel: { color: '#71767b', rotate: 30 }, axisLine: { lineStyle: { color: '#2f333b' } } },
+                yAxis: { type: 'value', axisLabel: { color: '#71767b' }, axisLine: { lineStyle: { color: '#2f333b' } }, splitLine: { lineStyle: { color: '#2f333b' } } },
+                series: [{ type: 'bar', data: priceCounts, itemStyle: { color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [{ offset: 0, color: '#1d9bf0' }, { offset: 1, color: '#0d47a1' }]), borderRadius: [4, 4, 0, 0] } }]
+            });
+            
+            const areaPriceChart = echarts.init(document.getElementById('areaPriceChart'));
+            const areas = filteredData.map(d => d.area);
+            const prices = filteredData.map(d => d.price);
+            
+            const maxArea = Math.max(...areas, 1);
+            const regressionLine = [];
+            if (predictionModel) {
+                for (let a = 30; a <= maxArea; a += 10) {
+                    regressionLine.push([a, predictionModel.predict(a)]);
+                }
+            }
+            
+            areaPriceChart.setOption({
+                tooltip: { trigger: 'item', formatter: (params) => `面积: ${params.data[0]}㎡<br>价格: ${params.data[1]}万` },
+                grid: { left: '3%', right: '4%', bottom: '3%', containLabel: true },
+                xAxis: { type: 'value', name: '面积(㎡)', nameTextStyle: { color: '#71767b' }, axisLabel: { color: '#71767b' }, axisLine: { lineStyle: { color: '#2f333b' } }, splitLine: { lineStyle: { color: '#2f333b' } } },
+                yAxis: { type: 'value', name: '价格(万)', nameTextStyle: { color: '#71767b' }, axisLabel: { color: '#71767b' }, axisLine: { lineStyle: { color: '#2f333b' } }, splitLine: { lineStyle: { color: '#2f333b' } } },
+                series: [
+                    { type: 'scatter', data: filteredData.map(d => [d.area, d.price]), symbolSize: 8, itemStyle: { color: '#1d9bf0', opacity: 0.7 } },
+                    { type: 'line', data: regressionLine, lineStyle: { color: '#f97316', width: 2 }, symbol: 'none', name: '回归趋势线' }
+                ]
+            });
+            
+            window.districtChart = districtChart;
+            window.priceChart = priceChart;
+            window.areaPriceChart = areaPriceChart;
+        }
+        
+        // 房价预测模型
+        class LinearRegression {
+            constructor() {
+                this.a = 0;
+                this.b = 0;
+                this.r2 = 0;
+            }
+            
+            fit(x, y) {
+                const n = x.length;
+                if (n < 2) return;
+                
+                let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
+                
+                for (let i = 0; i < n; i++) {
+                    sumX += x[i];
+                    sumY += y[i];
+                    sumXY += x[i] * y[i];
+                    sumX2 += x[i] * x[i];
+                }
+                
+                const denominator = n * sumX2 - sumX * sumX;
+                if (denominator === 0) return;
+                
+                this.a = (n * sumXY - sumX * sumY) / denominator;
+                this.b = (sumY - this.a * sumX) / n;
+                
+                const meanY = sumY / n;
+                let ssTot = 0, ssRes = 0;
+                for (let i = 0; i < n; i++) {
+                    ssTot += Math.pow(y[i] - meanY, 2);
+                    ssRes += Math.pow(y[i] - (this.a * x[i] + this.b), 2);
+                }
+                
+                this.r2 = ssTot === 0 ? 1 : 1 - ssRes / ssTot;
+            }
+            
+            predict(x) {
+                return this.a * x + this.b;
+            }
+            
+            getConfidenceInterval(x, xData, yData) {
+                const n = xData.length;
+                if (n < 3) return [0, 0];
+                
+                const meanX = xData.reduce((a, b) => a + b, 0) / n;
+                let sumSqDev = 0;
+                for (let i = 0; i < n; i++) {
+                    sumSqDev += Math.pow(xData[i] - meanX, 2);
+                }
+                
+                let sumSqError = 0;
+                for (let i = 0; i < n; i++) {
+                    sumSqError += Math.pow(yData[i] - (this.a * xData[i] + this.b), 2);
+                }
+                const mse = sumSqError / (n - 2);
+                const se = Math.sqrt(mse);
+                
+                const confidence = 1.96;
+                const pred = this.predict(x);
+                const interval = confidence * se * Math.sqrt(1 + 1/n + Math.pow(x - meanX, 2) / sumSqDev);
+                
+                return [pred - interval, pred + interval];
+            }
+        }
+        
+        function buildPredictionModel() {
+            const validData = filteredData.filter(d => d.area > 0 && d.price > 0);
+            const areas = validData.map(d => d.area);
+            const prices = validData.map(d => d.price);
+            
+            predictionModel = new LinearRegression();
+            predictionModel.fit(areas, prices);
+            
+            document.getElementById('rSquare').textContent = predictionModel.r2.toFixed(4);
+            document.getElementById('sampleCount').textContent = validData.length;
+        }
+        
+        function predictPrice() {
+            const area = parseFloat(document.getElementById('predictionArea').value);
+            
+            if (!area || area <= 0) {
+                alert('请输入有效的面积');
+                return;
+            }
+            
+            if (!predictionModel) {
+                buildPredictionModel();
+            }
+            
+            const predictedPrice = predictionModel.predict(area);
+            const validData = filteredData.filter(d => d.area > 0 && d.price > 0);
+            const areas = validData.map(d => d.area);
+            const prices = validData.map(d => d.price);
+            const [lower, upper] = predictionModel.getConfidenceInterval(area, areas, prices);
+            
+            document.getElementById('predictionResult').textContent = predictedPrice.toFixed(1);
+            document.getElementById('predictionConfidence').textContent = `${lower.toFixed(1)}万 - ${upper.toFixed(1)}万`;
+        }
+        
+        function generateReport() {
+            const total = filteredData.length;
+            const avgPrice = total > 0 ? filteredData.reduce((sum, d) => sum + d.price, 0) / total : 0;
+            const avgArea = total > 0 ? filteredData.reduce((sum, d) => sum + d.area, 0) / total : 0;
+            const avgUnit = total > 0 ? (avgPrice * 10000 / avgArea) : 0;
+            
+            const nearHouses = filteredData.filter(d => d.distance < 5000);
+            const midHouses = filteredData.filter(d => d.distance >= 5000 && d.distance < 10000);
+            const farHouses = filteredData.filter(d => d.distance >= 10000);
+            
+            const avgNearPrice = nearHouses.length > 0 ? nearHouses.reduce((sum, d) => sum + d.price, 0) / nearHouses.length : 0;
+            const avgFarPrice = farHouses.length > 0 ? farHouses.reduce((sum, d) => sum + d.price, 0) / farHouses.length : 0;
+            
+            const districtCounts = filteredData.reduce((acc, d) => { acc[d.district] = (acc[d.district] || 0) + 1; return acc; }, {});
+            const topDistrict = Object.entries(districtCounts).sort((a, b) => b[1] - a[1])[0];
+            
+            const marketAnalysis = [
+                { text: `共收录 ${total} 套房源，整体均价 ${avgPrice.toFixed(0)} 万元`, type: 'neutral' },
+                { text: `平均面积 ${avgArea.toFixed(1)} ㎡，平均单价 ${avgUnit.toFixed(0)} 元/㎡`, type: 'neutral' },
+                { text: `工作地点5公里内有 ${nearHouses.length} 套房源，均价 ${avgNearPrice.toFixed(0)} 万元`, type: avgNearPrice > avgPrice ? 'negative' : 'positive' },
+                { text: `5-10公里范围有 ${midHouses.length} 套房源`, type: 'neutral' },
+                { text: `10公里外有 ${farHouses.length} 套房源，均价 ${avgFarPrice.toFixed(0)} 万元`, type: avgFarPrice < avgPrice ? 'positive' : 'neutral' },
+                { text: topDistrict ? `房源最多的区域：${topDistrict[0]}（${topDistrict[1]}套）` : '暂无区域数据', type: 'neutral' }
+            ];
+            
+            const adviceItems = [
+                { text: `若预算充足（${avgNearPrice.toFixed(0)}万以上），优先考虑5公里内房源，通勤便利`, type: 'positive' },
+                { text: `追求性价比可考虑10公里外房源，均价低 ${((avgPrice - avgFarPrice) / avgPrice * 100).toFixed(0)}%`, type: 'positive' },
+                { text: `当前市场平均单价 ${avgUnit.toFixed(0)} 元/㎡，高于此价需谨慎评估`, type: 'neutral' },
+                { text: `建议关注 ${topDistrict ? topDistrict[0] : ''} 区域，房源选择较多`, type: 'neutral' },
+                { text: `结合面积需求使用房价预测工具估算合理预算`, type: 'positive' }
+            ];
+            
+            document.getElementById('marketAnalysis').innerHTML = marketAnalysis.map(item => 
+                `<li><i class="fas ${item.type === 'positive' ? 'fa-arrow-up text-green-500' : item.type === 'negative' ? 'fa-arrow-down text-red-500' : 'fa-circle text-gray-500'}" style="${item.type === 'positive' ? 'color:#10b981' : item.type === 'negative' ? 'color:#ef4444' : 'color:#f59e0b'}"></i><span class="${item.type}">${item.text}</span></li>`
+            ).join('');
+            
+            document.getElementById('buyingAdvice').innerHTML = adviceItems.map(item => 
+                `<li><i class="fas ${item.type === 'positive' ? 'fa-check-circle' : item.type === 'negative' ? 'fa-exclamation-circle' : 'fa-info-circle'}" style="${item.type === 'positive' ? 'color:#10b981' : item.type === 'negative' ? 'color:#ef4444' : 'color:#f59e0b'}"></i><span class="${item.type}">${item.text}</span></li>`
+            ).join('');
+        }
+        
+        function loadData() {
+            allData = EMBEDDED_DATA.map(d => { 
+                d.distance = calculateDistance(WORK_LOCATION.lat, WORK_LOCATION.lng, d.lat, d.lng); 
+                return d; 
+            });
+            filteredData = [...allData];
+            updateStats();
+            updateFilters();
+            updateHouseList();
+            updateMap();
+            updateCharts();
+            buildPredictionModel();
+            generateReport();
+        }
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            loadData();
+            
+            document.getElementById('searchInput').addEventListener('input', applyFilters);
+            document.getElementById('priceRange').addEventListener('input', applyFilters);
+            document.getElementById('areaRange').addEventListener('input', applyFilters);
+            document.getElementById('houseModal').addEventListener('click', (e) => { if (e.target.id === 'houseModal') closeModal(); });
+            document.getElementById('modalClose').addEventListener('click', closeModal);
+            
+            window.addEventListener('resize', () => {
+                if (map) map.resize();
+                window.districtChart && window.districtChart.resize();
+                window.priceChart && window.priceChart.resize();
+                window.areaPriceChart && window.areaPriceChart.resize();
+            });
+        });
+    </script>
+</body>
+</html>
